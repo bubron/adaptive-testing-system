@@ -1,0 +1,10 @@
+{
+  "name": "adaptive-testing-frontend",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "npx http-server frontend -p 3000"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}

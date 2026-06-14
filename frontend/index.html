@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Адаптивна Система Інтелектуального Тестування</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+    <div class="min-h-screen flex flex-col">
+        <header class="bg-indigo-600 text-white shadow-md p-4">
+            <div class="container mx-auto flex justify-between items-center">
+                <h1 class="text-2xl font-bold tracking-wide">Adaptive Testing AI System</h1>
+                <div class="space-x-2">
+                    <button id="tabStudentBtn" onclick="switchTab('student')" class="bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium shadow transition">Панель Студента</button>
+                    <button id="tabTeacherBtn" onclick="switchTab('teacher')" class="bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium shadow transition">Панель Викладача</button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-grow container mx-auto p-4 max-w-4xl">
+            <div id="teacherPanel" class="hidden space-y-6">
+                <div class="bg-white rounded-xl shadow-md p-6 border border-slate-100">
+                    <h2 class="text-xl font-bold text-indigo-900 mb-4 flex items-center">Генерація питань за допомогою Gemini AI</h2>
+                    <form id="generateForm" onsubmit="handleGenerate(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Тема тестування</label>
+                            <input type="text" id="genTopic" required placeholder="Наприклад: Об'єктно-орієнтоване програмування" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Один варіант (Single)</label>
+                                <input type="number" id="countSingle" min="0" value="5" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Кілька варіантів (Multiple)</label>
+                                <input type="number" id="countMultiple" min="0" value="3" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Розгорнута відповідь (Open)</label>
+                                <input type="number" id="countOpen" min="0" value="2" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Базова складність (0.0 - 1.0)</label>
+                                <input type="number" id="genDifficulty" min="0.0" max="1.0" step="0.1" value="0.5" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-700 mb-1">Контекст / Лекційний матеріал (.txt, .pdf файл)</label>
+                                <input type="file" id="genFile" accept=".txt,.pdf" class="w-full px-2 py-1.5 border rounded-lg bg-slate-50 outline-none">
+                            </div>
+                        </div>
+                        <button type="submit" id="generateBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition">Згенерувати та зберегти питання у БД</button>
+                    </form>
+                    <div id="genStatus" class="mt-4 hidden p-3 rounded-lg text-center font-medium"></div>
+                </div>
+            </div>
+
+            <div id="studentPanel" class="space-y-6">
+                <div id="initSessionView" class="bg-white rounded-xl shadow-md p-6 border border-slate-100">
+                    <h2 class="text-xl font-bold text-indigo-900 mb-4">Початок адаптивного тестування</h2>
+                    <form onsubmit="handleStartSession(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Ваше ім'я / Прізвище</label>
+                            <input type="text" id="studentName" required placeholder="Олександр Коваленко" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1">Оберіть наявну тему тестування</label>
+                            <select id="studentTopic" required class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                                <option value="">-- Оновлення наявних тем... --</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition">Розпочати тест</button>
+                    </form>
+                </div>
+
+                <div id="testingView" class="hidden bg-white rounded-xl shadow-md p-6 border border-slate-100 space-y-6">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <div>
+                            <span class="text-sm uppercase font-bold text-slate-400 tracking-wider">Поточний рівень (Θ):</span>
+                            <span id="thetaDisplay" class="text-lg font-bold text-indigo-600 ml-1">0.50</span>
+                        </div>
+                        <div class="bg-amber-100 text-amber-800 font-bold px-3 py-1 rounded-full text-sm">Час на питання: <span id="timerDisplay">0</span> сек</div>
+                    </div>
+                    <div class="space-y-2">
+                        <div id="questionTypeBadge" class="inline-block px-2 py-0.5 text-xs font-bold uppercase rounded bg-slate-100 text-slate-600"></div>
+                        <h3 id="questionText" class="text-lg font-semibold text-slate-900">Завантаження питання...</h3>
+                    </div>
+                    <div id="answerContainer" class="space-y-3"></div>
+                    <button onclick="handleSubmitAnswer()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow transition">Надіслати відповідь</button>
+                </div>
+
+                <div id="resultView" class="hidden bg-white rounded-xl shadow-md p-6 border border-slate-100 text-center space-y-6">
+                    <h2 class="text-3xl font-extrabold text-indigo-900">Тестування завершено!</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-xl mx-auto pt-4">
+                        <div class="p-4 bg-indigo-50 rounded-xl">
+                            <span class="block text-xs uppercase text-slate-500 font-bold">Студент</span>
+                            <span id="resName" class="text-lg font-bold text-indigo-900">-</span>
+                        </div>
+                        <div class="p-4 bg-emerald-50 rounded-xl">
+                            <span class="block text-xs uppercase text-slate-500 font-bold">Рівень Знань (Θ)</span>
+                            <span id="resTheta" class="text-2xl font-black text-emerald-600">-</span>
+                        </div>
+                        <div class="p-4 bg-amber-50 rounded-xl">
+                            <span class="block text-xs uppercase text-slate-500 font-bold">Оцінка (Бали)</span>
+                            <span id="resScore" class="text-2xl font-black text-amber-600">-</span>
+                        </div>
+                    </div>
+                    <button onclick="resetTestingSession()" class="mt-6 bg-slate-800 hover:bg-slate-900 text-white px-6 py-2 rounded-lg font-medium shadow transition">На головну</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+        let currentSessionId = null;
+        let currentQuestion = null;
+        let timerInterval = null;
+        let secondsElapsed = 0;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadTopics();
+        });
+
+        function switchTab(tab) {
+            document.getElementById('teacherPanel').classList.toggle('hidden', tab !== 'teacher');
+            document.getElementById('studentPanel').classList.toggle('hidden', tab !== 'student');
+            const studentBtn = document.getElementById('tabStudentBtn');
+            const teacherBtn = document.getElementById('tabTeacherBtn');
+
+            if (tab === 'student') {
+                studentBtn.className = "bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium shadow transition";
+                teacherBtn.className = "bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium shadow transition";
+                loadTopics();
+            } else {
+                teacherBtn.className = "bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium shadow transition";
+                studentBtn.className = "bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium shadow transition";
+            }
+        }
+
+        async function loadTopics() {
+            const select = document.getElementById('studentTopic');
+            if (!select) return;
+            try {
+                const res = await fetch(`${API_URL}/api/questions/topics`);
+                if (!res.ok) throw new Error("Не вдалося завантажити теми.");
+                const rawData = await res.json();
+                let topics = Array.isArray(rawData) ? rawData : [];
+
+                select.innerHTML = '<option value="">-- Оберіть тему зі списку --</option>';
+                if (topics.length === 0) {
+                    select.innerHTML = '<option value="">База даних порожня.</option>';
+                    return;
+                }
+                topics.forEach(t => {
+                    if (t) {
+                        const opt = document.createElement('option');
+                        opt.value = t;
+                        opt.textContent = t;
+                        select.appendChild(opt);
+                    }
+                });
+            } catch (err) {
+                select.innerHTML = '<option value="">Помилка з\'єднання з бекендом</option>';
+            }
+        }
+
+        // Оновлена функція з додатковою фронтенд-валідацією
+        async function handleGenerate(e) {
+            e.preventDefault();
+
+            const countSingle = parseInt(document.getElementById('countSingle').value) || 0;
+            const countMultiple = parseInt(document.getElementById('countMultiple').value) || 0;
+            const countOpen = parseInt(document.getElementById('countOpen').value) || 0;
+            const difficulty = parseFloat(document.getElementById('genDifficulty').value) || 0;
+
+            const btn = document.getElementById('generateBtn');
+            const status = document.getElementById('genStatus');
+
+            if (countSingle < 0 || countMultiple < 0 || countOpen < 0) {
+                status.className = "mt-4 p-3 rounded-lg text-center font-medium bg-rose-50 text-rose-700 block";
+                status.textContent = "Помилка: Кількість питань не може бути від'ємною!";
+                return;
+            }
+
+            if (countSingle + countMultiple + countOpen === 0) {
+                status.className = "mt-4 p-3 rounded-lg text-center font-medium bg-rose-50 text-rose-700 block";
+                status.textContent = "Помилка: Виберіть бодай один тип питань і вкажіть кількість більше 0!";
+                return;
+            }
+
+            if (difficulty < 0.0 || difficulty > 1.0) {
+                status.className = "mt-4 p-3 rounded-lg text-center font-medium bg-rose-50 text-rose-700 block";
+                status.textContent = "Помилка: Коефіцієнт складності має бути в діапазоні від 0.0 до 1.0!";
+                return;
+            }
+
+            btn.disabled = true;
+            status.className = "mt-4 p-3 rounded-lg text-center font-medium bg-blue-50 text-blue-700 block";
+            status.textContent = "Gemini AI аналізує контекст та генерує структуровані питання...";
+
+            const formData = new FormData();
+            formData.append('topic', document.getElementById('genTopic').value);
+            formData.append('count_single', countSingle);
+            formData.append('count_multiple', countMultiple);
+            formData.append('count_open', countOpen);
+            formData.append('difficulty', difficulty);
+
+            const fileInput = document.getElementById('genFile');
+            if (fileInput.files.length > 0) {
+                formData.append('file', fileInput.files[0]);
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/api/admin/generate`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    status.className = "mt-4 p-3 rounded-lg text-center font-medium bg-emerald-50 text-emerald-700 block";
+                    status.textContent = `Успіх! Питання успішно згенеровано за матеріалами та додано до БД.`;
+                    document.getElementById('generateForm').reset();
+                    loadTopics();
+                } else {
+                    throw new Error(data.detail || "Внутрішня помилка сервера");
+                }
+            } catch (err) {
+                status.className = "mt-4 p-3 rounded-lg text-center font-medium bg-rose-50 text-rose-700 block";
+                status.textContent = `Помилка: ${err.message}`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function handleStartSession(e) {
+            e.preventDefault();
+            const studentName = document.getElementById('studentName').value;
+            const topic = document.getElementById('studentTopic').value;
+            if (!topic) return alert("Будь ласка, оберіть тему для тестування!");
+
+            try {
+                const res = await fetch(`${API_URL}/api/session/start`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ student_name: studentName, topic: topic })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    currentSessionId = data.session_id;
+                    document.getElementById('initSessionView').classList.add('hidden');
+                    document.getElementById('testingView').classList.remove('hidden');
+                    loadNextQuestion();
+                } else {
+                    alert(data.detail || "Не вдалося створити сесію тестування.");
+                }
+            } catch (err) {
+                alert("Помилка зв'язку з сервером FastAPI.");
+            }
+        }
+
+        async function loadNextQuestion() {
+            clearInterval(timerInterval);
+            secondsElapsed = 0;
+            document.getElementById('timerDisplay').textContent = secondsElapsed;
+
+            try {
+                const res = await fetch(`${API_URL}/api/session/${currentSessionId}/next`);
+                if (res.status === 204 || !res.ok) {
+                    finishSession();
+                    return;
+                }
+
+                currentQuestion = await res.json();
+                document.getElementById('questionText').textContent = currentQuestion.text;
+
+                const badge = document.getElementById('questionTypeBadge');
+                if (currentQuestion.question_type === 'single') badge.textContent = 'Один правильний варіант';
+                else if (currentQuestion.question_type === 'multiple') badge.textContent = 'Кілька правильних варіантів';
+                else badge.textContent = 'Розгорнута відповідь';
+
+                const container = document.getElementById('answerContainer');
+                container.innerHTML = '';
+
+                if (currentQuestion.question_type === 'single' || currentQuestion.question_type === 'multiple') {
+                    currentQuestion.options.forEach(opt => {
+                        const label = document.createElement('label');
+                        label.className = "flex items-center space-x-3 p-3 border rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer transition border-slate-200";
+
+                        const input = document.createElement('input');
+                        input.type = currentQuestion.question_type === 'single' ? 'radio' : 'checkbox';
+                        input.name = "ansOpt";
+                        input.value = opt;
+                        input.className = "h-4 w-4 text-indigo-600 border-slate-300 focus:ring-indigo-500";
+
+                        label.appendChild(input);
+                        const span = document.createElement('span');
+                        span.textContent = opt;
+                        label.appendChild(span);
+                        container.appendChild(label);
+                    });
+                } else {
+                    const txt = document.createElement('textarea');
+                    txt.id = "openAnsText";
+                    txt.rows = 4;
+                    txt.placeholder = "Напишіть вашу розгорнуту аналітичну відповідь тут...";
+                    txt.className = "w-full p-3 border rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 border-slate-200";
+                    container.appendChild(txt);
+                }
+
+                timerInterval = setInterval(() => {
+                    secondsElapsed++;
+                    document.getElementById('timerDisplay').textContent = secondsElapsed;
+                }, 1000);
+            } catch (err) {
+                finishSession();
+            }
+        }
+
+        async function handleSubmitAnswer() {
+            let ans = null;
+            if (currentQuestion.question_type === 'single') {
+                const sel = document.querySelector('input[name="ansOpt"]:checked');
+                if (!sel) return alert("Будь ласка, оберіть варіант відповіді!");
+                ans = sel.value;
+            } else if (currentQuestion.question_type === 'multiple') {
+                const chk = document.querySelectorAll('input[name="ansOpt"]:checked');
+                if (!chk.length) return alert("Будь ласка, оберіть хоча б один варіант відповіді!");
+                ans = Array.from(chk).map(c => c.value);
+            } else {
+                const text = document.getElementById('openAnsText').value.trim();
+                if (!text) return alert("Поле відповіді не може бути порожнім!");
+                ans = text;
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/api/session/submit`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        session_id: parseInt(currentSessionId),
+                        question_id: parseInt(currentQuestion.id),
+                        answer: ans,
+                        time_taken: parseFloat(secondsElapsed)
+                    })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById('thetaDisplay').textContent = parseFloat(data.new_theta).toFixed(2);
+                    loadNextQuestion();
+                } else {
+                    alert(data.detail || "Помилка збереження відповіді.");
+                }
+            } catch (err) {
+                alert("Помилка відправки відповіді на сервер.");
+            }
+        }
+
+        async function finishSession() {
+            clearInterval(timerInterval);
+            try {
+                const res = await fetch(`${API_URL}/api/session/${currentSessionId}/result`);
+                const data = await res.json();
+                if (res.ok) {
+                    document.getElementById('testingView').classList.add('hidden');
+                    document.getElementById('resultView').classList.remove('hidden');
+                    document.getElementById('resName').textContent = data.student_name;
+                    document.getElementById('resTheta').textContent = parseFloat(data.final_theta).toFixed(2);
+                    const rawScore = data.total_score !== undefined ? data.total_score : data.score;
+                    document.getElementById('resScore').textContent = parseFloat(rawScore).toFixed(1);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function resetTestingSession() {
+            currentSessionId = null;
+            currentQuestion = null;
+            document.getElementById('resultView').classList.add('hidden');
+            document.getElementById('initSessionView').classList.remove('hidden');
+            document.getElementById('thetaDisplay').textContent = "0.50";
+            document.getElementById('studentName').value = "";
+            loadTopics();
+        }
+    </script>
+</body>
+</html>
